@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GlassFrame Studio</string>
+    <string name="overlay_channel_name">Transparency Frame Overlay</string>
+    <string name="overlay_channel_desc">Keeps your active floating glass frame running smoothly.</string>
+    <string name="qs_tile_label">Glass Frame</string>
+</resources>

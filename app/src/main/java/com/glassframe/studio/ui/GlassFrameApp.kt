@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
@@ -84,6 +85,7 @@ import com.glassframe.studio.model.BatteryStyle
 import com.glassframe.studio.model.BuiltInPresets
 import com.glassframe.studio.model.BuiltinFontOption
 import com.glassframe.studio.model.ClockPosition
+import com.glassframe.studio.model.GlassMaterial
 import com.glassframe.studio.model.NavBarStyle
 import com.glassframe.studio.model.PreviewScreen
 import com.glassframe.studio.model.ThemeConfig
@@ -108,7 +110,7 @@ fun GlassFrameApp(
     val overlayRunning by FrameOverlayService.isRunning.collectAsState()
     val fontFamily = rememberActiveFontFamily(config.typography)
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(2) }
     var savedPresets by remember { mutableStateOf(repository.loadSavedPresets()) }
     var presetNameInput by remember { mutableStateOf("") }
     var showPasteDialog by remember { mutableStateOf(false) }
@@ -204,6 +206,22 @@ fun GlassFrameApp(
         }
     }
 
+    val installScriptExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/x-shellscript")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(AdbHelperGenerator.buildInstallScript().toByteArray(Charsets.UTF_8))
+                }
+            }.onSuccess {
+                scope.launch { snackbarHostState.showSnackbar("Saved install-glassframe.sh") }
+            }.onFailure {
+                scope.launch { snackbarHostState.showSnackbar("Could not write install script") }
+            }
+        }
+    }
+
     if (showPasteDialog) {
         AlertDialog(
             onDismissRequest = { showPasteDialog = false },
@@ -212,7 +230,7 @@ fun GlassFrameApp(
                 OutlinedTextField(
                     value = pasteJsonText,
                     onValueChange = { pasteJsonText = it },
-                    placeholder = { Text("Paste glassframe.theme.v1 JSON here...") },
+                    placeholder = { Text("Paste glassframe.theme JSON here...") },
                     minLines = 5,
                     maxLines = 10,
                     modifier = Modifier.fillMaxWidth()
@@ -257,13 +275,13 @@ fun GlassFrameApp(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Default.Layers, null) },
-                    label = { Text("Frames") }
+                    label = { Text("iOS Glass") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
                     icon = { Icon(Icons.Default.Bookmark, null) },
-                    label = { Text("Presets") }
+                    label = { Text("Install") }
                 )
             }
         }
@@ -285,14 +303,14 @@ fun GlassFrameApp(
                 Column {
                     Text("GlassFrame Studio", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "System UI • Fonts • Transparency Frames",
+                        "iPhone Liquid Glass • Fonts • System UI",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 OutlinedButton(onClick = {
                     onConfigChange(ThemeConfig())
-                    scope.launch { snackbarHostState.showSnackbar("Reset to Crystal Glass") }
+                    scope.launch { snackbarHostState.showSnackbar("Reset to iPhone Liquid Glass") }
                 }) {
                     Text("Reset", fontSize = 12.sp)
                 }
@@ -375,7 +393,7 @@ fun GlassFrameApp(
                         }
                     }
                 )
-                3 -> PresetsTab(
+                3 -> PresetsAndInstallTab(
                     config = config,
                     savedPresets = savedPresets,
                     presetName = presetNameInput,
@@ -394,13 +412,10 @@ fun GlassFrameApp(
                         scope.launch { snackbarHostState.showSnackbar("Loaded ${preset.name}") }
                     },
                     onDelete = { id -> savedPresets = repository.deletePreset(id) },
-                    onImportFile = {
-                        jsonImportLauncher.launch(arrayOf("application/json", "text/plain"))
-                    },
+                    onImportFile = { jsonImportLauncher.launch(arrayOf("application/json", "text/plain")) },
                     onPasteImport = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                        pasteJsonText = clip
+                        pasteJsonText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                         showPasteDialog = true
                     },
                     onSaveFile = { jsonExportLauncher.launch("glassframe-theme.json") },
@@ -415,6 +430,22 @@ fun GlassFrameApp(
                             putExtra(Intent.EXTRA_TEXT, config.toJsonString())
                         }
                         context.startActivity(Intent.createChooser(send, "Share Theme JSON"))
+                    },
+                    onCopyAdbInstall = {
+                        copyText(context, "ADB Install Command", AdbHelperGenerator.buildAdbInstallCommand())
+                        scope.launch { snackbarHostState.showSnackbar("Copied PC/Mac ADB install command") }
+                    },
+                    onCopyPhoneInstall = {
+                        copyText(context, "Phone Install Command", AdbHelperGenerator.buildPhoneShellInstallCommand())
+                        scope.launch { snackbarHostState.showSnackbar("Copied Shizuku/Termux install command") }
+                    },
+                    onSaveInstallScript = { installScriptExportLauncher.launch("install-glassframe.sh") },
+                    onOpenDownloadLink = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AdbHelperGenerator.DRIVE_DOWNLOAD_URL)))
+                        }.onFailure {
+                            scope.launch { snackbarHostState.showSnackbar("Could not open browser") }
+                        }
                     },
                     onToggleDensity = { useDensityOverride = it },
                     onDensityChange = { densityDpi = it },
@@ -481,7 +512,7 @@ private fun SystemUiTab(config: ThemeConfig, onUpdate: (ThemeConfig) -> Unit) {
 
         LabelText("Accent Color")
         ColorSwatchRow(
-            options = listOf("#38BDF8", "#A78BFA", "#34D399", "#FB7185", "#FBBF24"),
+            options = listOf("#0A84FF", "#64D2FF", "#BF5AF2", "#30D158", "#FF453A", "#FFD60A"),
             selectedHex = s.accentHex
         ) { hex ->
             onUpdate(config.copy(systemUi = s.copy(accentHex = hex)))
@@ -551,8 +582,8 @@ private fun FontsTab(
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)) {
             Column(Modifier.padding(12.dp)) {
                 Text("LIVE SPECIMEN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("14:26 • Crystal UI", fontFamily = fontFamily, fontSize = 22.sp, fontWeight = FontWeight(t.fontWeight))
-                Text("0123456789 Aa Bb Cc Glass Frames", fontFamily = fontFamily, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("14:26 • Liquid Glass", fontFamily = fontFamily, fontSize = 22.sp, fontWeight = FontWeight(t.fontWeight))
+                Text("0123456789 Aa Bb Cc iOS Frost", fontFamily = fontFamily, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -566,19 +597,38 @@ private fun FramesTab(
     onToggleOverlay: () -> Unit
 ) {
     val f = config.frame
-    ControlCard("Full Transparency Frames") {
+    ControlCard("iPhone Liquid Glass & Frames") {
+        LabelText("iOS Glass Material")
+        ChipRow(GlassMaterial.entries, f.material, { it.label }) { mat ->
+            onUpdate(config.copy(frame = f.withMaterial(mat)))
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Full Transparency Mode", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                Text("0% panel fill with crisp hairline glass borders.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Floating Glass Overlay", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                Text("Draws live specular rim & blur over apps.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = onToggleOverlay) {
+                Text(if (overlayRunning) "Stop" else "Start", fontSize = 12.sp)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Hardware Blur (Android 12+)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Enables native cross-window blur behind frame.", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(
-                checked = f.fullTransparencyMode,
-                onCheckedChange = { onUpdate(config.copy(frame = f.copy(fullTransparencyMode = it))) }
+                checked = f.overlayBlurEnabled,
+                onCheckedChange = { onUpdate(config.copy(frame = f.copy(overlayBlurEnabled = it))) }
             )
         }
 
@@ -588,56 +638,46 @@ private fun FramesTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Floating Overlay Frame", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                Text("Draws live bezel over other Android apps.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ultra-Clear Rim Only (0% Fill)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Pure transparent center with bright iOS rim.", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = onToggleOverlay) {
-                Text(if (overlayRunning) "Stop" else "Start", fontSize = 12.sp)
-            }
+            Switch(
+                checked = f.fullTransparencyMode,
+                onCheckedChange = { onUpdate(config.copy(frame = f.copy(fullTransparencyMode = it))) }
+            )
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Quick Settings Tile Available", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                Text(
-                    "Pull down Quick Settings → Edit → drag \"Glass Frame\" to toggle your transparent frame from any screen.",
-                    fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        SliderRow("Glass Fill Opacity", f.panelOpacityPercent, 0f..92f, if (f.fullTransparencyMode) "0% (Clear)" else "${f.panelOpacityPercent.toInt()}%") {
+            onUpdate(config.copy(frame = f.copy(material = GlassMaterial.CUSTOM, panelOpacityPercent = it, fullTransparencyMode = false)))
+        }
+        SliderRow("Blur Depth", f.blurRadiusDp, 0f..32f, "${f.blurRadiusDp.toInt()} dp") {
+            onUpdate(config.copy(frame = f.copy(material = GlassMaterial.CUSTOM, blurRadiusDp = it)))
+        }
+        SliderRow("Specular Rim Highlight", f.specularRimPercent, 0f..100f, "${f.specularRimPercent.toInt()}%") {
+            onUpdate(config.copy(frame = f.copy(material = GlassMaterial.CUSTOM, specularRimPercent = it, borderOpacityPercent = it)))
+        }
+        SliderRow("Refraction Top Sheen", f.refractionSheenPercent, 0f..65f, "${f.refractionSheenPercent.toInt()}%") {
+            onUpdate(config.copy(frame = f.copy(material = GlassMaterial.CUSTOM, refractionSheenPercent = it)))
+        }
+        SliderRow("Border Thickness", f.borderWidthDp, 0f..2.5f, "%.1f dp".format(f.borderWidthDp)) {
+            onUpdate(config.copy(frame = f.copy(material = GlassMaterial.CUSTOM, borderWidthDp = it)))
+        }
+        SliderRow("Squircle Corner Radius", f.cornerRadiusDp, 8f..34f, "${f.cornerRadiusDp.toInt()} dp") {
+            onUpdate(config.copy(frame = f.copy(material = GlassMaterial.CUSTOM, cornerRadiusDp = it)))
         }
 
-        SliderRow("Frame Opacity", f.panelOpacityPercent, 0f..92f, if (f.fullTransparencyMode) "0% (Clear)" else "${f.panelOpacityPercent.toInt()}%") {
-            onUpdate(config.copy(frame = f.copy(panelOpacityPercent = it, fullTransparencyMode = false)))
-        }
-        SliderRow("Glass Blur Radius", f.blurRadiusDp, 0f..32f, "${f.blurRadiusDp.toInt()} dp") {
-            onUpdate(config.copy(frame = f.copy(blurRadiusDp = it)))
-        }
-        SliderRow("Border Opacity", f.borderOpacityPercent, 0f..100f, "${f.borderOpacityPercent.toInt()}%") {
-            onUpdate(config.copy(frame = f.copy(borderOpacityPercent = it)))
-        }
-        SliderRow("Border Width", f.borderWidthDp, 0f..3f, "%.1f dp".format(f.borderWidthDp)) {
-            onUpdate(config.copy(frame = f.copy(borderWidthDp = it)))
-        }
-        SliderRow("Corner Radius", f.cornerRadiusDp, 0f..32f, "${f.cornerRadiusDp.toInt()} dp") {
-            onUpdate(config.copy(frame = f.copy(cornerRadiusDp = it)))
-        }
-        SliderRow("Edge Inset", f.edgeInsetDp, 2f..20f, "${f.edgeInsetDp.toInt()} dp") {
-            onUpdate(config.copy(frame = f.copy(edgeInsetDp = it)))
-        }
-
-        LabelText("Frame Tint Color")
+        LabelText("Glass Tint Color")
         ColorSwatchRow(
-            options = listOf("#FFFFFF", "#090D16", "#38BDF8", "#A855F7", "#10B981"),
+            options = listOf("#FFFFFF", "#F5F7FF", "#1C1C1E", "#64D2FF", "#BF5AF2", "#30D158"),
             selectedHex = f.tintHex
         ) { hex ->
-            onUpdate(config.copy(frame = f.copy(tintHex = hex)))
+            onUpdate(config.copy(frame = f.copy(material = GlassMaterial.CUSTOM, tintHex = hex)))
         }
     }
 }
 
 @Composable
-private fun PresetsTab(
+private fun PresetsAndInstallTab(
     config: ThemeConfig,
     savedPresets: List<ThemePreset>,
     presetName: String,
@@ -653,6 +693,10 @@ private fun PresetsTab(
     onSaveFile: () -> Unit,
     onCopyJson: () -> Unit,
     onShareJson: () -> Unit,
+    onCopyAdbInstall: () -> Unit,
+    onCopyPhoneInstall: () -> Unit,
+    onSaveInstallScript: () -> Unit,
+    onOpenDownloadLink: () -> Unit,
     onToggleDensity: (Boolean) -> Unit,
     onDensityChange: (Float) -> Unit,
     onCopyAdbApply: () -> Unit,
@@ -660,6 +704,62 @@ private fun PresetsTab(
     onExportScriptFile: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // NEW: Install to Phone Command Card
+        ControlCard("Install to Phone Command") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.InstallMobile, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text("Installs APK, grants overlay permission, and launches.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            LabelText("PC / Mac (USB or Wireless ADB)")
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)) {
+                Text(
+                    text = AdbHelperGenerator.buildAdbInstallCommand(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(10.dp)
+                )
+            }
+
+            LabelText("On-Phone (Shizuku rish / Termux)")
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)) {
+                Text(
+                    text = AdbHelperGenerator.buildPhoneShellInstallCommand(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(10.dp)
+                )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onCopyAdbInstall, modifier = Modifier.weight(1f)) {
+                    Text("Copy ADB", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = onCopyPhoneInstall, modifier = Modifier.weight(1f)) {
+                    Text("Copy Phone", fontSize = 12.sp)
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onSaveInstallScript, modifier = Modifier.weight(1f)) {
+                    Text("Save install.sh", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = onOpenDownloadLink, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Download, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Get APK", fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Local Presets & Theme Packs
         ControlCard("Local Presets & Theme Packs") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -697,8 +797,7 @@ private fun PresetsTab(
                         Column(Modifier.weight(1f)) {
                             Text(preset.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Text(
-                                if (preset.config.frame.fullTransparencyMode) "Full Transparent Frame"
-                                else "${preset.config.frame.panelOpacityPercent.toInt()}% opacity • ${preset.config.frame.blurRadiusDp.toInt()}dp blur",
+                                "${preset.config.frame.material.label} • ${preset.config.frame.specularRimPercent.toInt()}% rim",
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -742,8 +841,8 @@ private fun PresetsTab(
             }
         }
 
-        // Shizuku / ADB Helper Card
-        ControlCard("Shizuku / ADB Helper") {
+        // Shizuku / ADB System Tweak Helper
+        ControlCard("Shizuku / ADB System Tweaks") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -817,7 +916,7 @@ private fun PresetsTab(
 private fun ControlCard(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(

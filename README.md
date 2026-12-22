@@ -1,21 +1,29 @@
 # GlassFrame Studio (Android)
 
-A 100% offline-first native Android app built with **Kotlin + Jetpack Compose (Material 3)** for designing **System UI layouts**, switching & importing **custom fonts**, running **full transparency frames** over other apps, toggling via a **Quick Settings Tile**, importing/exporting **JSON theme packs**, and generating **ADB / Shizuku** system tweak scripts.
+A 100% offline-first native Android app built with **Kotlin + Jetpack Compose (Material 3)** featuring **iPhone-style Liquid Glass transparency**, **System UI layout studio**, **custom font importing**, a **Quick Settings Tile**, **JSON theme pack import/export**, and **one-line phone install & ADB/Shizuku commands**.
 
 ## Features
 
-- **System UI Studio**: Live preview stage with screen modes (`Shade`, `Quick Settings`, `Lock`, `App`), wallpapers (including an alpha checkerboard), clock position, battery indicator (`Pill`, `Icon`, `Ring`), Quick Settings grid (`2`/`3` columns), navigation bar style (`Pill`, `3-Btn`, `Dock`, `Hidden`), status bar height, and accent color.
-- **Font Studio**: Built-in font families (`Geometric Sans`, `Editorial Serif`, `Technical Mono`, `Display Script`, `System Default`) plus local `.ttf`/`.otf` font import (`OpenDocument`), scale/weight/letter-spacing sliders, and live specimen card.
-- **Full Transparency Frames & Overlay**: Master `Full Transparency Mode` toggle (0% panel fill with hairline borders), opacity/blur/border/corner-radius/edge-inset sliders, tint swatches, and **`FrameOverlayService`** (`SYSTEM_ALERT_WINDOW`) to draw a non-touch-blocking transparent bezel frame over other apps.
+- **iPhone Liquid Glass & Vibrancy Engine**:
+  - Material presets: `iOS Liquid`, `iOS Frost`, `iOS Dark`, `iOS Thin`, and `Custom`.
+  - Layered translucency: milky/obsidian tint, diagonal **specular hairline rim** (`LinearGradient`), **top-edge refraction sheen**, squircle radii (`24–28dp`), and optional **Android 12+ hardware cross-window blur** (`FLAG_BLUR_BEHIND` + `blurBehindRadius`) inside `FrameOverlayService`.
+- **System UI Studio**: Live preview stage with Dynamic Island pill, screen modes (`Control`, `Quick Set`, `Lock`, `App`), wallpapers (`iOS Mesh`, `Titanium`, `Daylight`, `Sunset`, `Emerald`, `Alpha`), clock position, battery style, Quick Settings grid, nav bar style, and iOS-tuned accent colors.
+- **Font Studio**: Built-in font families (`SF-Style Sans`, `Editorial Serif`, `Technical Mono`, `Display Script`, `System Default`) plus local `.ttf`/`.otf` import via `OpenDocument`.
 - **Quick Settings Tile (`FrameOverlayTileService`)**: Pull down Quick Settings → Edit → drag **Glass Frame** to toggle the floating transparent overlay from anywhere.
-- **Local Presets & Theme Pack Import/Export**: Save, load, and delete custom presets offline in `SharedPreferences`; import `.json` theme packs via file picker or paste dialog; copy, save as file (`CreateDocument`), or share `glassframe.theme.v1` JSON.
-- **Shizuku / ADB Helper**: Detects whether Shizuku is installed and generates safe, reviewable `apply-glassframe.sh` & reset commands for system-wide `font_scale`, optional `wm density`, and `policy_control` immersive bar mode.
+- **Install to Phone Command Card**: Built-in 1-tap copy/export commands for installing the APK via PC/Mac ADB or on-phone Shizuku (`rish`)/Termux, auto-granting `SYSTEM_ALERT_WINDOW`, and launching the app.
+- **Local Presets & Theme Packs**: Save/load/delete presets offline, import `.json` files or pasted JSON, and copy/save/share theme packs.
 
-## Android Scope Note
+## Quick Install Command
 
-- **Works out-of-the-box (no root):** In-app System UI studio, local `.ttf`/`.otf` font import, offline presets, JSON import/export, Quick Settings tile, and floating transparent edge frames via *Display over other apps* (`SYSTEM_ALERT_WINDOW`).
-- **Shizuku / ADB:** Optional system-wide font scale, display density, and immersive bar settings via the generated helper script.
-- **Root / OEM Theme Engine:** Overwriting the OS-level `SystemUI.apk` or forcing global font overrides across third-party apps.
+**PC / Mac (USB or Wireless ADB):**
+```bash
+adb install -r -g "GlassFrame-Studio-v0.1.0-debug.apk" && adb shell appops set com.glassframe.studio SYSTEM_ALERT_WINDOW allow && adb shell am start -n com.glassframe.studio/.MainActivity
+```
+
+**On-Phone (Shizuku `rish` / Termux):**
+```bash
+pm install -r -g "/sdcard/Download/GlassFrame-Studio-v0.1.0-debug.apk" && appops set com.glassframe.studio SYSTEM_ALERT_WINDOW allow && am start -n com.glassframe.studio/.MainActivity
+```
 
 ## Build
 

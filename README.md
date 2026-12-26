@@ -1,29 +1,23 @@
-# GlassFrame Studio (Android)
+# GlassFrame OS (Android v0.2.0)
 
-A 100% offline-first native Android app built with **Kotlin + Jetpack Compose (Material 3)** featuring **iPhone-style Liquid Glass transparency**, **System UI layout studio**, **custom font importing**, a **Quick Settings Tile**, **JSON theme pack import/export**, and **one-line phone install & ADB/Shizuku commands**.
+An offline-first **Android Default Home Screen / Launcher (`CATEGORY_HOME`)**, **Icon Pack Engine**, **iPhone Liquid Glass Studio**, **Custom Font Importer**, and **Shizuku OS Shell Controller** built with **Kotlin + Jetpack Compose (Material 3)**.
 
 ## Features
 
-- **iPhone Liquid Glass & Vibrancy Engine**:
-  - Material presets: `iOS Liquid`, `iOS Frost`, `iOS Dark`, `iOS Thin`, and `Custom`.
-  - Layered translucency: milky/obsidian tint, diagonal **specular hairline rim** (`LinearGradient`), **top-edge refraction sheen**, squircle radii (`24–28dp`), and optional **Android 12+ hardware cross-window blur** (`FLAG_BLUR_BEHIND` + `blurBehindRadius`) inside `FrameOverlayService`.
-- **System UI Studio**: Live preview stage with Dynamic Island pill, screen modes (`Control`, `Quick Set`, `Lock`, `App`), wallpapers (`iOS Mesh`, `Titanium`, `Daylight`, `Sunset`, `Emerald`, `Alpha`), clock position, battery style, Quick Settings grid, nav bar style, and iOS-tuned accent colors.
-- **Font Studio**: Built-in font families (`SF-Style Sans`, `Editorial Serif`, `Technical Mono`, `Display Script`, `System Default`) plus local `.ttf`/`.otf` import via `OpenDocument`.
-- **Quick Settings Tile (`FrameOverlayTileService`)**: Pull down Quick Settings → Edit → drag **Glass Frame** to toggle the floating transparent overlay from anywhere.
-- **Install to Phone Command Card**: Built-in 1-tap copy/export commands for installing the APK via PC/Mac ADB or on-phone Shizuku (`rish`)/Termux, auto-granting `SYSTEM_ALERT_WINDOW`, and launching the app.
-- **Local Presets & Theme Packs**: Save/load/delete presets offline, import `.json` files or pasted JSON, and copy/save/share theme packs.
+- **Registered Default Home Launcher (`GlassHomeActivity`)**: Appears in Android **Settings → Default Apps → Home App** (`RoleManager.ROLE_HOME`). Every time you press Home, your phone launches GlassFrame's full-screen iPhone Liquid Glass shell with live clock/battery header, instant Spotlight search across all installed apps, customizable app grid, and floating glass dock.
+- **Real Icon Pack Engine (`IconPackManager`)**: Automatically detects installed third-party Android icon packs (ADW / Nova / Apex / Go Launcher formats), parses `res/xml/appfilter.xml`, and renders real app icons with your selected pack — plus built-in **Liquid Glass**, **Mono Frost**, **Tinted Dark**, and **Clear Rim** icon masks.
+- **Direct Shizuku 13.1.5 Integration (`ShizukuManager` + `ShellUserService`)**: Connects via Shizuku's official AIDL `UserService` API to run OS shell commands right inside the app:
+  - Set `GlassHomeActivity` as default Home OS launcher (`cmd package set-home-activity`)
+  - Grant `WRITE_SECURE_SETTINGS` and `SYSTEM_ALERT_WINDOW`
+  - Apply system-wide `font_scale`, optional `wm density`, `policy_control` immersive bars, and animation scales
+  - 1-tap rollback to stock Android defaults
+- **iPhone Liquid Glass Transparency**: `iOS Liquid`, `iOS Frost`, `iOS Dark`, `iOS Thin`, and `Custom` materials with diagonal specular hairline rims, top-edge refraction sheen, squircle radii, and optional Android 12+ hardware cross-window blur (`FLAG_BLUR_BEHIND`).
+- **Quick Settings Tile (`FrameOverlayTileService`)** & **Install to Phone Commands**.
 
-## Quick Install Command
+## Honest Android Security Scope
 
-**PC / Mac (USB or Wireless ADB):**
-```bash
-adb install -r -g "GlassFrame-Studio-v0.1.0-debug.apk" && adb shell appops set com.glassframe.studio SYSTEM_ALERT_WINDOW allow && adb shell am start -n com.glassframe.studio/.MainActivity
-```
-
-**On-Phone (Shizuku `rish` / Termux):**
-```bash
-pm install -r -g "/sdcard/Download/GlassFrame-Studio-v0.1.0-debug.apk" && appops set com.glassframe.studio SYSTEM_ALERT_WINDOW allow && am start -n com.glassframe.studio/.MainActivity
-```
+- **Supported without Root (`Role` + Shizuku `uid 2000`):** Full replacement of your **Home Screen OS Launcher**, **all app icons** (third-party icon packs + Liquid Glass styling), floating glass overlay, global `font_scale`, display density, immersive bar flags, and animation speeds.
+- **Requires True Root (Magisk / KernelSU):** Overwriting read-only `/system/priv-app/SystemUI` APK firmware files. Shizuku provides `shell` (`uid 2000`) privileges, not `root` (`uid 0`) — unless your phone is already rooted and Shizuku was started with root.
 
 ## Build
 

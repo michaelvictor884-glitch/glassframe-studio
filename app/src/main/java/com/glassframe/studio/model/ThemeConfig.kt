@@ -16,10 +16,14 @@ enum class WallpaperStyle(val label: String, val isLight: Boolean) {
     CHECKER("Alpha", false)
 }
 
-/**
- * Authentic iPhone (iOS) glass material presets using layered translucency,
- * specular hairline rim highlights, and background blur.
- */
+enum class IconStyle(val label: String, val description: String) {
+    LIQUID_GLASS("Liquid Glass", "Squircle glass frame with specular rim over icon"),
+    MONOCHROME_FROST("Mono Frost", "iOS 18-style frosted monochrome glass tile"),
+    TINTED_GLASS("Tinted Dark", "Obsidian glass tile tinted with your accent color"),
+    WIREFRAME_CLEAR("Clear Rim", "100% transparent glass border around icon"),
+    ORIGINAL("Original", "Unmodified icon pack or system icon")
+}
+
 enum class GlassMaterial(
     val label: String,
     val defaultOpacity: Float,
@@ -98,7 +102,18 @@ data class SystemUiConfig(
     val navBarStyle: NavBarStyle = NavBarStyle.PILL,
     val qsColumns: Int = 2,
     val statusBarHeightDp: Float = 34f,
-    val accentHex: String = "#0A84FF"
+    val accentHex: String = "#0A84FF",
+    val animationScale: Float = 0.85f
+)
+
+data class IconPackConfig(
+    val iconPackPackage: String? = null,
+    val iconPackName: String = "System Icons",
+    val iconStyle: IconStyle = IconStyle.LIQUID_GLASS,
+    val iconCornerDp: Float = 16f,
+    val iconSizeDp: Float = 56f,
+    val gridColumns: Int = 4,
+    val showLabels: Boolean = true
 )
 
 data class TypographyConfig(
@@ -145,12 +160,13 @@ data class TransparencyFrameConfig(
 
 data class ThemeConfig(
     val systemUi: SystemUiConfig = SystemUiConfig(),
+    val icons: IconPackConfig = IconPackConfig(),
     val typography: TypographyConfig = TypographyConfig(),
     val frame: TransparencyFrameConfig = TransparencyFrameConfig()
 ) {
     fun toJsonString(): String {
         return JSONObject().apply {
-            put("schema", "glassframe.theme.v2")
+            put("schema", "glassframe.theme.v3")
             put("systemUi", JSONObject().apply {
                 put("previewScreen", systemUi.previewScreen.name)
                 put("wallpaper", systemUi.wallpaper.name)
@@ -160,6 +176,16 @@ data class ThemeConfig(
                 put("qsColumns", systemUi.qsColumns)
                 put("statusBarHeightDp", systemUi.statusBarHeightDp.toDouble())
                 put("accentHex", systemUi.accentHex)
+                put("animationScale", systemUi.animationScale.toDouble())
+            })
+            put("icons", JSONObject().apply {
+                put("iconPackPackage", icons.iconPackPackage ?: JSONObject.NULL)
+                put("iconPackName", icons.iconPackName)
+                put("iconStyle", icons.iconStyle.name)
+                put("iconCornerDp", icons.iconCornerDp.toDouble())
+                put("iconSizeDp", icons.iconSizeDp.toDouble())
+                put("gridColumns", icons.gridColumns)
+                put("showLabels", icons.showLabels)
             })
             put("typography", JSONObject().apply {
                 put("fontId", typography.fontId)
@@ -192,6 +218,7 @@ data class ThemeConfig(
         fun fromJsonString(raw: String): ThemeConfig {
             val root = JSONObject(raw)
             val s = root.optJSONObject("systemUi") ?: JSONObject()
+            val ic = root.optJSONObject("icons") ?: JSONObject()
             val t = root.optJSONObject("typography") ?: JSONObject()
             val f = root.optJSONObject("transparencyFrame") ?: JSONObject()
 
@@ -205,7 +232,17 @@ data class ThemeConfig(
                     navBarStyle = enumOrDefault(s.optString("navBarStyle"), NavBarStyle.PILL),
                     qsColumns = s.optInt("qsColumns", 2).coerceIn(2, 3),
                     statusBarHeightDp = s.optDouble("statusBarHeightDp", 34.0).toFloat(),
-                    accentHex = s.optString("accentHex", "#0A84FF")
+                    accentHex = s.optString("accentHex", "#0A84FF"),
+                    animationScale = s.optDouble("animationScale", 0.85).toFloat().coerceIn(0.0f, 1.5f)
+                ),
+                icons = IconPackConfig(
+                    iconPackPackage = ic.optString("iconPackPackage").takeIf { it.isNotBlank() && it != "null" },
+                    iconPackName = ic.optString("iconPackName", "System Icons"),
+                    iconStyle = enumOrDefault(ic.optString("iconStyle"), IconStyle.LIQUID_GLASS),
+                    iconCornerDp = ic.optDouble("iconCornerDp", 16.0).toFloat().coerceIn(4f, 30f),
+                    iconSizeDp = ic.optDouble("iconSizeDp", 56.0).toFloat().coerceIn(42f, 70f),
+                    gridColumns = ic.optInt("gridColumns", 4).coerceIn(3, 5),
+                    showLabels = ic.optBoolean("showLabels", true)
                 ),
                 typography = TypographyConfig(
                     fontId = t.optString("fontId", BuiltinFontOption.SANS.id),
@@ -259,26 +296,29 @@ val BuiltInPresets: List<ThemePreset> = listOf(
         name = "iOS Control Frost",
         isBuiltIn = true,
         config = ThemeConfig(
-            systemUi = SystemUiConfig(
-                previewScreen = PreviewScreen.QS,
-                wallpaper = WallpaperStyle.AURORA,
-                accentHex = "#0A84FF"
-            ),
+            systemUi = SystemUiConfig(previewScreen = PreviewScreen.QS, wallpaper = WallpaperStyle.AURORA, accentHex = "#0A84FF"),
+            icons = IconPackConfig(iconStyle = IconStyle.LIQUID_GLASS),
             frame = TransparencyFrameConfig().withMaterial(GlassMaterial.IOS_FROSTED_LIGHT)
         )
     ),
     ThemePreset(
         id = "ios_dark",
-        name = "iOS Dark Vibrancy",
+        name = "iOS Dark Tinted",
         isBuiltIn = true,
         config = ThemeConfig(
-            systemUi = SystemUiConfig(
-                previewScreen = PreviewScreen.SHADE,
-                wallpaper = WallpaperStyle.OBSIDIAN,
-                batteryStyle = BatteryStyle.ICON,
-                accentHex = "#64D2FF"
-            ),
+            systemUi = SystemUiConfig(previewScreen = PreviewScreen.SHADE, wallpaper = WallpaperStyle.OBSIDIAN, batteryStyle = BatteryStyle.ICON, accentHex = "#64D2FF"),
+            icons = IconPackConfig(iconStyle = IconStyle.TINTED_GLASS),
             frame = TransparencyFrameConfig().withMaterial(GlassMaterial.IOS_FROSTED_DARK)
+        )
+    ),
+    ThemePreset(
+        id = "mono_frost",
+        name = "iOS Mono Clear",
+        isBuiltIn = true,
+        config = ThemeConfig(
+            systemUi = SystemUiConfig(wallpaper = WallpaperStyle.OBSIDIAN, accentHex = "#FFFFFF"),
+            icons = IconPackConfig(iconStyle = IconStyle.MONOCHROME_FROST),
+            frame = TransparencyFrameConfig().withMaterial(GlassMaterial.IOS_LIQUID_CLEAR)
         )
     ),
     ThemePreset(
@@ -294,11 +334,8 @@ val BuiltInPresets: List<ThemePreset> = listOf(
                 qsColumns = 3,
                 accentHex = "#38BDF8"
             ),
-            typography = TypographyConfig(
-                fontId = BuiltinFontOption.MONO.id,
-                fontScalePercent = 94f,
-                letterSpacingEm = 0.04f
-            ),
+            icons = IconPackConfig(iconStyle = IconStyle.WIREFRAME_CLEAR),
+            typography = TypographyConfig(fontId = BuiltinFontOption.MONO.id, fontScalePercent = 94f, letterSpacingEm = 0.04f),
             frame = TransparencyFrameConfig(
                 material = GlassMaterial.CUSTOM,
                 fullTransparencyMode = true,
@@ -313,25 +350,6 @@ val BuiltInPresets: List<ThemePreset> = listOf(
                 cornerRadiusDp = 24f,
                 tintHex = "#FFFFFF"
             )
-        )
-    ),
-    ThemePreset(
-        id = "daylight",
-        name = "Daylight Serif",
-        isBuiltIn = true,
-        config = ThemeConfig(
-            systemUi = SystemUiConfig(
-                previewScreen = PreviewScreen.LOCK,
-                wallpaper = WallpaperStyle.DAYLIGHT,
-                clockPosition = ClockPosition.CENTER,
-                navBarStyle = NavBarStyle.HIDDEN,
-                accentHex = "#007AFF"
-            ),
-            typography = TypographyConfig(
-                fontId = BuiltinFontOption.SERIF.id,
-                fontScalePercent = 106f
-            ),
-            frame = TransparencyFrameConfig().withMaterial(GlassMaterial.IOS_FROSTED_LIGHT)
         )
     )
 )

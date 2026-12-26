@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.glassframe.studio.data.ThemeRepository
+import com.glassframe.studio.shizuku.ShizukuManager
 import com.glassframe.studio.ui.GlassFrameApp
 import com.glassframe.studio.ui.theme.GlassFrameTheme
 
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ShizukuManager.init(applicationContext)
 
         val repository = ThemeRepository(applicationContext)
 
@@ -33,5 +35,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ShizukuManager.refreshStatus(applicationContext)
     }
 }

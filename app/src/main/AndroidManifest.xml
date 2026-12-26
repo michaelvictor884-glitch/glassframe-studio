@@ -2,18 +2,26 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Optional overlay frame drawn above other apps with explicit user consent -->
+    <!-- Optional overlay frame & edge handle drawn above other apps with explicit user consent -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Real system controls: brightness, rotation lock, screen timeout -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- Required for a registered Home Launcher to discover installed apps and icon packs -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
-    <!-- Optional: grantable via Shizuku or ADB for global font scale / immersive bar tweaks -->
+    <!-- Optional: grantable via Shizuku or ADB for global Monet palette, font scale, immersive bars -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -76,6 +84,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Translucent iPhone Liquid Glass Control Center, Notifications & Settings Hub -->
+        <activity
+            android:name=".control.GlassControlCenterActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/control_center_label"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.GlassFrameTranslucent" />
+
         <service
             android:name=".overlay.FrameOverlayService"
             android:enabled="true"
@@ -83,7 +100,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-initiated transparent decorative screen frame overlay" />
+                android:value="User-initiated transparent decorative screen frame and Liquid Glass edge handle" />
         </service>
 
         <service
@@ -94,6 +111,17 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Live Notification Listener for iPhone Liquid Glass Notification Shade -->
+        <service
+            android:name=".control.GlassNotificationListener"
+            android:exported="true"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 

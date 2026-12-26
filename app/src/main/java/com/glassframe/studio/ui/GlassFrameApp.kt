@@ -83,6 +83,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.glassframe.studio.control.GlassControlCenterActivity
 import com.glassframe.studio.data.ThemeRepository
 import com.glassframe.studio.icons.IconPackManager
 import com.glassframe.studio.icons.InstalledIconPack
@@ -97,6 +98,7 @@ import com.glassframe.studio.model.GlassMaterial
 import com.glassframe.studio.model.IconStyle
 import com.glassframe.studio.model.NavBarStyle
 import com.glassframe.studio.model.PreviewScreen
+import com.glassframe.studio.model.SystemThemeStyle
 import com.glassframe.studio.model.ThemeConfig
 import com.glassframe.studio.model.ThemePreset
 import com.glassframe.studio.model.WallpaperStyle
@@ -107,6 +109,7 @@ import com.glassframe.studio.shizuku.ShizukuStatus
 import com.glassframe.studio.ui.components.PhonePreviewStage
 import com.glassframe.studio.ui.theme.rememberActiveFontFamily
 import com.glassframe.studio.util.AdbHelperGenerator
+import com.glassframe.studio.util.MagiskModuleExporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -225,6 +228,26 @@ fun GlassFrameApp(
                 scope.launch { snackbarHostState.showSnackbar("Saved install-glassframe.sh") }
             }.onFailure {
                 scope.launch { snackbarHostState.showSnackbar("Could not write install script") }
+            }
+        }
+    }
+
+    val magiskExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    MagiskModuleExporter.writeModuleZip(
+                        output = out,
+                        config = config,
+                        densityDpi = if (useDensityOverride) densityDpi.toInt() else null
+                    )
+                }
+            }.onSuccess {
+                scope.launch { snackbarHostState.showSnackbar("Exported Magisk/KernelSU module ZIP") }
+            }.onFailure {
+                scope.launch { snackbarHostState.showSnackbar("Could not export Magisk ZIP") }
             }
         }
     }
@@ -372,6 +395,8 @@ fun GlassFrameApp(
                         }
                     },
                     onOpenHomeNow = { HomeRoleHelper.openGlassHomePreview(context) },
+                    onOpenControlCenter = { GlassControlCenterActivity.launch(context, 0) },
+                    onOpenGlassSettings = { GlassControlCenterActivity.launch(context, 2) },
                     onUpdate = { updated ->
                         onConfigChange(updated)
                         if (overlayRunning) FrameOverlayService.startOrUpdate(context, updated)
@@ -442,6 +467,7 @@ fun GlassFrameApp(
                             isRunningShizuku = false
                         }
                     },
+                    onExportMagisk = { magiskExportLauncher.launch("GlassFrame-LiquidOS-Magisk.zip") },
                     onToggleDensity = { useDensityOverride = it },
                     onDensityChange = { densityDpi = it },
                     onNameChange = { presetNameInput = it },
@@ -508,6 +534,8 @@ private fun HomeOsTab(
     isDefaultHome: Boolean,
     onSetDefaultHome: () -> Unit,
     onOpenHomeNow: () -> Unit,
+    onOpenControlCenter: () -> Unit,
+    onOpenGlassSettings: () -> Unit,
     onUpdate: (ThemeConfig) -> Unit
 ) {
     val s = config.systemUi
@@ -537,7 +565,7 @@ private fun HomeOsTab(
                 }
             }
             Text(
-                "Setting GlassFrame Home OS as your default launcher replaces your phone's entire home screen, app grid, search, dock, and icons with iPhone Liquid Glass every time you press Home.",
+                "Setting GlassFrame Home OS as your default launcher replaces your phone's home screen, app grid, search, dock, and icons with iPhone Liquid Glass every time you press Home.",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -549,6 +577,37 @@ private fun HomeOsTab(
                     Text("Open Home OS", fontSize = 12.sp)
                 }
             }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onOpenControlCenter, modifier = Modifier.weight(1f)) {
+                    Text("Control Center", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = onOpenGlassSettings, modifier = Modifier.weight(1f)) {
+                    Text("Glass Settings", fontSize = 12.sp)
+                }
+            }
+        }
+
+        ControlCard("System-Wide Android Theme (Shizuku)") {
+            LabelText("Android 12–16 SystemUI & Settings Palette")
+            ChipRow(SystemThemeStyle.entries, s.systemThemeStyle, { it.label }) {
+                onUpdate(config.copy(systemUi = s.copy(systemThemeStyle = it)))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Force System Dark Mode (cmd uimode)", fontSize = 12.5.sp)
+                Switch(
+                    checked = s.systemDarkMode,
+                    onCheckedChange = { onUpdate(config.copy(systemUi = s.copy(systemDarkMode = it))) }
+                )
+            }
+            Text(
+                "When applied in the Shizuku tab, Android updates the accent palette inside the real Settings app, Notification Shade, Quick Settings, volume bar, and Material You apps without root.",
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         ControlCard("System UI Layout") {
@@ -854,6 +913,33 @@ private fun GlassTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
+                Text("Control Center Edge Handle", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Tap glass pill on screen edge over any app to open Controls, Alerts & Settings.", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = f.edgeHandleEnabled, onCheckedChange = { onUpdate(config.copy(frame = f.copy(edgeHandleEnabled = it))) })
+        }
+
+        if (f.edgeHandleEnabled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = f.edgeHandleRightSide,
+                    onClick = { onUpdate(config.copy(frame = f.copy(edgeHandleRightSide = true))) },
+                    label = { Text("Right Edge", fontSize = 12.sp) }
+                )
+                FilterChip(
+                    selected = !f.edgeHandleRightSide,
+                    onClick = { onUpdate(config.copy(frame = f.copy(edgeHandleRightSide = false))) },
+                    label = { Text("Left Edge", fontSize = 12.sp) }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text("Ultra-Clear Rim Only (0% Fill)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Text("Pure transparent center with crisp specular rim.", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -902,6 +988,7 @@ private fun ShizukuAndInstallTab(
     onConnectShizuku: () -> Unit,
     onApplyFullOs: () -> Unit,
     onResetOs: () -> Unit,
+    onExportMagisk: () -> Unit,
     onToggleDensity: (Boolean) -> Unit,
     onDensityChange: (Float) -> Unit,
     onNameChange: (String) -> Unit,
@@ -967,7 +1054,7 @@ private fun ShizukuAndInstallTab(
                     enabled = shizukuStatus.serviceBound && !isBusy,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (isBusy) "Applying..." else "Apply OS Shell", fontSize = 12.sp)
+                    Text(if (isBusy) "Applying..." else "Apply Whole OS", fontSize = 12.sp)
                 }
             }
 
@@ -976,7 +1063,7 @@ private fun ShizukuAndInstallTab(
                 enabled = shizukuStatus.serviceBound && !isBusy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Reset OS Settings to Stock Defaults", fontSize = 12.sp)
+                Text("Reset OS Settings & Palette to Stock", fontSize = 12.sp)
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)) {
@@ -992,8 +1079,14 @@ private fun ShizukuAndInstallTab(
                 )
             }
 
+            OutlinedButton(onClick = onExportMagisk, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Download, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Export Magisk / KernelSU Module (.zip)", fontSize = 12.sp)
+            }
+
             Text(
-                "Note: Shizuku provides shell access (uid 2000), not root (uid 0). It registers GlassFrame as your default Home OS, grants secure permissions, and applies global font scale, density, immersive bars, and animation speed. Modifying read-only /system/priv-app/SystemUI firmware requires true root (Magisk/KernelSU).",
+                "Honest Android scope: Shizuku provides shell access (uid 2000), not root (uid 0). Without root, GlassFrame replaces your Home OS launcher, app icons/packs, Control Center + live notifications, Glass Settings hub, and applies Android 12–16 system-wide Monet palette/font/density/dark mode across Settings & SystemUI. For custom compiled XML/blur inside read-only /system/priv-app/SystemUI & Settings APKs, export the Magisk / KernelSU module ZIP above on a rooted phone.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

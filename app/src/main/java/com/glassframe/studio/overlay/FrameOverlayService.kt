@@ -40,6 +40,8 @@ class FrameOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlayView: FrameOverlayView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
+    private var edgeHandleView: View? = null
+    private var edgeHandleParams: WindowManager.LayoutParams? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -130,6 +132,53 @@ class FrameOverlayService : Service() {
         }
 
         view.applyConfig(config)
+        syncEdgeHandle(wm, config)
+    }
+
+    private fun syncEdgeHandle(wm: WindowManager, config: ThemeConfig) {
+        if (!config.frame.edgeHandleEnabled) {
+            edgeHandleView?.let { runCatching { wm.removeView(it) } }
+            edgeHandleView = null
+            edgeHandleParams = null
+            return
+        }
+
+        val handleW = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
+        val handleH = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 92f, resources.displayMetrics).toInt()
+        val sideGravity = if (config.frame.edgeHandleRightSide) Gravity.END else Gravity.START
+
+        val existing = edgeHandleView
+        if (existing == null) {
+            val pill = EdgeHandleView(this).apply {
+                setOnClickListener {
+                    com.glassframe.studio.control.GlassControlCenterActivity.launch(this@FrameOverlayService, 0)
+                }
+            }
+            val params = WindowManager.LayoutParams(
+                handleW,
+                handleH,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = sideGravity or Gravity.CENTER_VERTICAL
+                x = 0
+                y = -TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 60f, resources.displayMetrics).toInt()
+            }
+            runCatching {
+                wm.addView(pill, params)
+                edgeHandleView = pill
+                edgeHandleParams = params
+            }
+        } else {
+            edgeHandleParams?.let { params ->
+                val targetGravity = sideGravity or Gravity.CENTER_VERTICAL
+                if (params.gravity != targetGravity) {
+                    params.gravity = targetGravity
+                    runCatching { wm.updateViewLayout(existing, params) }
+                }
+            }
+        }
     }
 
     private fun computeBlurRadiusPx(config: ThemeConfig, wm: WindowManager): Int {
@@ -146,6 +195,9 @@ class FrameOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        edgeHandleView?.let { runCatching { windowManager?.removeView(it) } }
+        edgeHandleView = null
+        edgeHandleParams = null
         overlayView?.let { runCatching { windowManager?.removeView(it) } }
         overlayView = null
         overlayParams = null
@@ -318,3 +370,30 @@ private class FrameOverlayView(context: Context) : View(context) {
     private fun dp(value: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics)
 }
+
+private class EdgeHandleView(context: Context) : View(context) {
+    private val pillRect = RectF()
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(128, 255, 255, 255)
+    }
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(0.9f)
+        color = Color.argb(215, 255, 255, 255)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val padX = dp(3f)
+        val padY = dp(6f)
+        pillRect.set(padX, padY, width - padX, height - padY)
+        val r = pillRect.width() / 2f
+        canvas.drawRoundRect(pillRect, r, r, fillPaint)
+        canvas.drawRoundRect(pillRect, r, r, rimPaint)
+    }
+
+    private fun dp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics)
+}
+

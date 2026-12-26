@@ -1,28 +1,30 @@
-# GlassFrame OS (Android v0.2.0)
+# GlassFrame OS (Android v0.3.0-liquid-os)
 
-An offline-first **Android Default Home Screen / Launcher (`CATEGORY_HOME`)**, **Icon Pack Engine**, **iPhone Liquid Glass Studio**, **Custom Font Importer**, and **Shizuku OS Shell Controller** built with **Kotlin + Jetpack Compose (Material 3)**.
+A complete **iPhone Liquid Glass Android replacement suite** built with **Kotlin + Jetpack Compose (Material 3)** — combining a registered **Default Home OS Launcher**, **Icon Pack Engine**, **Liquid Glass Control Center & Live Notification Shade**, **Liquid Glass Settings Hub**, **Android 12–16 system-wide Monet palette injection via Shizuku**, and a **Magisk / KernelSU module `.zip` exporter** for rooted devices.
 
-## Features
+## What's Inside
 
-- **Registered Default Home Launcher (`GlassHomeActivity`)**: Appears in Android **Settings → Default Apps → Home App** (`RoleManager.ROLE_HOME`). Every time you press Home, your phone launches GlassFrame's full-screen iPhone Liquid Glass shell with live clock/battery header, instant Spotlight search across all installed apps, customizable app grid, and floating glass dock.
-- **Real Icon Pack Engine (`IconPackManager`)**: Automatically detects installed third-party Android icon packs (ADW / Nova / Apex / Go Launcher formats), parses `res/xml/appfilter.xml`, and renders real app icons with your selected pack — plus built-in **Liquid Glass**, **Mono Frost**, **Tinted Dark**, and **Clear Rim** icon masks.
-- **Direct Shizuku 13.1.5 Integration (`ShizukuManager` + `ShellUserService`)**: Connects via Shizuku's official AIDL `UserService` API to run OS shell commands right inside the app:
-  - Set `GlassHomeActivity` as default Home OS launcher (`cmd package set-home-activity`)
-  - Grant `WRITE_SECURE_SETTINGS` and `SYSTEM_ALERT_WINDOW`
-  - Apply system-wide `font_scale`, optional `wm density`, `policy_control` immersive bars, and animation scales
-  - 1-tap rollback to stock Android defaults
-- **iPhone Liquid Glass Transparency**: `iOS Liquid`, `iOS Frost`, `iOS Dark`, `iOS Thin`, and `Custom` materials with diagonal specular hairline rims, top-edge refraction sheen, squircle radii, and optional Android 12+ hardware cross-window blur (`FLAG_BLUR_BEHIND`).
-- **Quick Settings Tile (`FrameOverlayTileService`)** & **Install to Phone Commands**.
+1. **Liquid Glass Control Center, Notification Shade & Settings Hub (`GlassControlCenterActivity` + `GlassNotificationListener`)**:
+   - Opens over **any app** via the sleek translucent **Edge Handle Trigger** (`FrameOverlayService`), the Home OS header, or Studio.
+   - **Real device controls:** Brightness slider (`WRITE_SETTINGS`), Media & Ring volume sliders (`AudioManager`), Flashlight / Torch (`CameraManager`), Auto-Rotate, Screen Timeout, Dark Mode (`cmd uimode night`), and Shizuku `svc wifi/data/bluetooth` toggles.
+   - **Live real notifications:** Streams active Android notifications (`NotificationListenerService`) with tap-to-open, dismiss, and Clear All.
+2. **Registered Default Home Launcher (`GlassHomeActivity`)**:
+   - Registers under Android **Settings → Default Apps → Home App** (`RoleManager.ROLE_HOME`).
+   - Full-screen iPhone Liquid Glass home screen with live clock/battery header, Spotlight search, customizable app grid, and floating glass dock.
+3. **Real Icon Pack Engine (`IconPackManager`)**:
+   - Discovers installed ADW / Nova / Apex / Go Launcher icon packs (`appfilter.xml`) and applies them across your phone's launcher plus built-in **Liquid Glass**, **Mono Frost**, **Tinted Dark**, and **Clear Rim** icon masks.
+4. **System-Wide Android 12–16 Palette Injection (`ShizukuManager`)**:
+   - Applies `theme_customization_overlay_packages` (`MONOCHROMATIC`, `SPRITZ`, `TONAL_SPOT`, `VIBRANT`, `EXPRESSIVE`) + dark mode + `font_scale` + `wm density` + immersive bars + animation speed across Android's **real Settings app, Quick Settings, Notification Shade, and Material You apps**.
+5. **Root Magisk / KernelSU Module Exporter (`MagiskModuleExporter`)**:
+   - Exports `GlassFrame-LiquidOS-Magisk.zip` (`module.prop`, `customize.sh`, `service.sh`, `theme-spec.json`, `RRO_GUIDE.md`) to apply the theme on boot and serve as a base for custom signed `SystemUI`/`Settings` RRO overlays on rooted phones.
 
 ## Honest Android Security Scope
 
-- **Supported without Root (`Role` + Shizuku `uid 2000`):** Full replacement of your **Home Screen OS Launcher**, **all app icons** (third-party icon packs + Liquid Glass styling), floating glass overlay, global `font_scale`, display density, immersive bar flags, and animation speeds.
-- **Requires True Root (Magisk / KernelSU):** Overwriting read-only `/system/priv-app/SystemUI` APK firmware files. Shizuku provides `shell` (`uid 2000`) privileges, not `root` (`uid 0`) — unless your phone is already rooted and Shizuku was started with root.
+- **Non-rooted Android (Role + Permissions + Shizuku `uid 2000`):** Replaces your Home OS Launcher, all launcher app icons/packs, Control Center + live notifications, Settings hub, edge handle & glass overlay, **and** applies Android 12–16's system-wide Monet palette/font/density/dark mode inside the real Settings & SystemUI apps.
+- **Rooted Android (Magisk / KernelSU / APatch):** Required to modify read-only `/system/priv-app/SystemUI` or `/system_ext/priv-app/Settings` APKs with custom compiled RRO blur XML overlays. No standard APK or Shizuku `uid 2000` shell can rewrite verified system partitions or arbitrary third-party apps' internal windows.
 
 ## Build
 
 ```bash
 gradle assembleDebug
 ```
-
-Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`

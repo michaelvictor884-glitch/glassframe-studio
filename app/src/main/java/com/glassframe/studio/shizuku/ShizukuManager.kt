@@ -170,8 +170,11 @@ object ShizukuManager {
         densityDpi: Int? = null
     ) {
         val pkg = context.packageName
+        val accentHex = config.systemUi.accentHex.removePrefix("#").uppercase(Locale.US).padStart(6, '0').takeLast(6)
+        val paletteJson = """{"android.theme.customization.color_source":"preset","android.theme.customization.system_palette":"$accentHex","android.theme.customization.accent_color":"$accentHex","android.theme.customization.theme_style":"${config.systemUi.systemThemeStyle.styleKey}"}"""
         val fontScale = String.format(Locale.US, "%.2f", (config.typography.fontScalePercent / 100f).coerceIn(0.8f, 1.3f))
         val animScale = String.format(Locale.US, "%.2f", config.systemUi.animationScale.coerceIn(0f, 1.5f))
+        val nightMode = if (config.systemUi.systemDarkMode) "yes" else "no"
         val immersiveValue = when (config.systemUi.navBarStyle) {
             NavBarStyle.HIDDEN -> "immersive.full=*"
             NavBarStyle.DOCK -> "immersive.navigation=*"
@@ -181,7 +184,10 @@ object ShizukuManager {
         val commands = mutableListOf(
             "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS",
             "appops set $pkg SYSTEM_ALERT_WINDOW allow",
+            "appops set $pkg WRITE_SETTINGS allow",
             "cmd package set-home-activity $pkg/.launcher.GlassHomeActivity",
+            "settings put secure theme_customization_overlay_packages '$paletteJson'",
+            "cmd uimode night $nightMode",
             "settings put system font_scale $fontScale",
             "settings put global window_animation_scale $animScale",
             "settings put global transition_animation_scale $animScale",
@@ -196,15 +202,16 @@ object ShizukuManager {
             "settings put global policy_control \"$immersiveValue\""
         }
 
-        appendLog("— Applying GlassFrame Home OS shell via Shizuku —")
+        appendLog("— Applying system-wide Liquid Glass palette, launcher & controls via Shizuku —")
         for (cmd in commands) {
             runCommand(cmd)
         }
-        appendLog("— Done! Press Home to enter GlassFrame Liquid Glass OS. —")
+        appendLog("— Done! System Settings/SystemUI palette updated + press Home for GlassFrame OS. —")
     }
 
     suspend fun resetOsDefaults() {
-        appendLog("— Resetting OS settings to stock defaults —")
+        appendLog("— Resetting OS settings & palette to stock defaults —")
+        runCommand("settings delete secure theme_customization_overlay_packages")
         runCommand("settings put system font_scale 1.0")
         runCommand("wm density reset")
         runCommand("settings delete global policy_control")

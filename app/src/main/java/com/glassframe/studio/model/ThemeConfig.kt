@@ -16,6 +16,14 @@ enum class WallpaperStyle(val label: String, val isLight: Boolean) {
     CHECKER("Alpha", false)
 }
 
+enum class SystemThemeStyle(val styleKey: String, val label: String) {
+    MONOCHROMATIC("MONOCHROMATIC", "Glass Mono"),
+    SPRITZ("SPRITZ", "Soft Frost"),
+    TONAL_SPOT("TONAL_SPOT", "iOS Blue"),
+    VIBRANT("VIBRANT", "Liquid Vivid"),
+    EXPRESSIVE("EXPRESSIVE", "Prism")
+}
+
 enum class IconStyle(val label: String, val description: String) {
     LIQUID_GLASS("Liquid Glass", "Squircle glass frame with specular rim over icon"),
     MONOCHROME_FROST("Mono Frost", "iOS 18-style frosted monochrome glass tile"),
@@ -103,7 +111,9 @@ data class SystemUiConfig(
     val qsColumns: Int = 2,
     val statusBarHeightDp: Float = 34f,
     val accentHex: String = "#0A84FF",
-    val animationScale: Float = 0.85f
+    val animationScale: Float = 0.85f,
+    val systemThemeStyle: SystemThemeStyle = SystemThemeStyle.SPRITZ,
+    val systemDarkMode: Boolean = true
 )
 
 data class IconPackConfig(
@@ -131,6 +141,8 @@ data class TransparencyFrameConfig(
     val fullTransparencyMode: Boolean = false,
     val overlayEdgeEnabled: Boolean = true,
     val overlayBlurEnabled: Boolean = true,
+    val edgeHandleEnabled: Boolean = true,
+    val edgeHandleRightSide: Boolean = true,
     val panelOpacityPercent: Float = 10f,
     val blurRadiusDp: Float = 24f,
     val borderOpacityPercent: Float = 68f,
@@ -177,6 +189,8 @@ data class ThemeConfig(
                 put("statusBarHeightDp", systemUi.statusBarHeightDp.toDouble())
                 put("accentHex", systemUi.accentHex)
                 put("animationScale", systemUi.animationScale.toDouble())
+                put("systemThemeStyle", systemUi.systemThemeStyle.name)
+                put("systemDarkMode", systemUi.systemDarkMode)
             })
             put("icons", JSONObject().apply {
                 put("iconPackPackage", icons.iconPackPackage ?: JSONObject.NULL)
@@ -201,6 +215,8 @@ data class ThemeConfig(
                 put("fullTransparencyMode", frame.fullTransparencyMode)
                 put("overlayEdgeEnabled", frame.overlayEdgeEnabled)
                 put("overlayBlurEnabled", frame.overlayBlurEnabled)
+                put("edgeHandleEnabled", frame.edgeHandleEnabled)
+                put("edgeHandleRightSide", frame.edgeHandleRightSide)
                 put("panelOpacityPercent", frame.panelOpacityPercent.toDouble())
                 put("blurRadiusDp", frame.blurRadiusDp.toDouble())
                 put("borderOpacityPercent", frame.borderOpacityPercent.toDouble())
@@ -233,7 +249,9 @@ data class ThemeConfig(
                     qsColumns = s.optInt("qsColumns", 2).coerceIn(2, 3),
                     statusBarHeightDp = s.optDouble("statusBarHeightDp", 34.0).toFloat(),
                     accentHex = s.optString("accentHex", "#0A84FF"),
-                    animationScale = s.optDouble("animationScale", 0.85).toFloat().coerceIn(0.0f, 1.5f)
+                    animationScale = s.optDouble("animationScale", 0.85).toFloat().coerceIn(0.0f, 1.5f),
+                    systemThemeStyle = enumOrDefault(s.optString("systemThemeStyle"), SystemThemeStyle.SPRITZ),
+                    systemDarkMode = s.optBoolean("systemDarkMode", true)
                 ),
                 icons = IconPackConfig(
                     iconPackPackage = ic.optString("iconPackPackage").takeIf { it.isNotBlank() && it != "null" },
@@ -258,6 +276,8 @@ data class ThemeConfig(
                     fullTransparencyMode = f.optBoolean("fullTransparencyMode", false),
                     overlayEdgeEnabled = f.optBoolean("overlayEdgeEnabled", true),
                     overlayBlurEnabled = f.optBoolean("overlayBlurEnabled", true),
+                    edgeHandleEnabled = f.optBoolean("edgeHandleEnabled", true),
+                    edgeHandleRightSide = f.optBoolean("edgeHandleRightSide", true),
                     panelOpacityPercent = f.optDouble("panelOpacityPercent", 10.0).toFloat(),
                     blurRadiusDp = f.optDouble("blurRadiusDp", 24.0).toFloat(),
                     borderOpacityPercent = borderAlpha,

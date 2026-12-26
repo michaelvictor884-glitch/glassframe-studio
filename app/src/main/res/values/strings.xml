@@ -2,7 +2,9 @@
 <resources>
     <string name="app_name">GlassFrame Studio</string>
     <string name="home_shell_label">GlassFrame Home OS</string>
+    <string name="control_center_label">Liquid Glass Control Center</string>
+    <string name="notification_listener_label">GlassFrame Notification Shade</string>
     <string name="overlay_channel_name">Transparency Frame Overlay</string>
-    <string name="overlay_channel_desc">Keeps your active floating glass frame running smoothly.</string>
+    <string name="overlay_channel_desc">Keeps your active floating glass frame and Control Center handle running.</string>
     <string name="qs_tile_label">Glass Frame</string>
 </resources>

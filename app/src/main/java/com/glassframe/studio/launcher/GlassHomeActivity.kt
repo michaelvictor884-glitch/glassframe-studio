@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -214,13 +215,24 @@ private fun GlassHomeShell(
                             fontSize = 12.sp
                         )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.18f),
-                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.48f))
-                    ) {
-                        IconButton(onClick = onOpenStudio) {
-                            Icon(Icons.Default.Tune, contentDescription = "Open GlassFrame Studio", tint = ink)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.18f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.48f))
+                        ) {
+                            IconButton(onClick = { com.glassframe.studio.control.GlassControlCenterActivity.launch(context, 0) }) {
+                                Icon(Icons.Default.Search, contentDescription = "Control Center", tint = ink)
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.18f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.48f))
+                        ) {
+                            IconButton(onClick = onOpenStudio) {
+                                Icon(Icons.Default.Tune, contentDescription = "Open GlassFrame Studio", tint = ink)
+                            }
                         }
                     }
                 }
